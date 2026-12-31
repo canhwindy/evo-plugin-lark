@@ -164,7 +164,7 @@ class Lark:
         else:
             raise NotConfigured(
                 "Lark is not set up for this project: an admin sets app_id and app_secret, or boring_token "
-                "(evo-agents hub plugin config lark --project PROJECT ...)"
+                "(evo-agents hub plugin config lark --project PROJECT --set app_id=... --secret app_secret)"
             )
 
     def token(self, fresh: bool = False) -> str:

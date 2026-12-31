@@ -1,71 +1,592 @@
 {
-  "id": "lumen-hello",
-  "version": "0.2.0",
-  "publisher": "lumen",
-  "name": "Lumen hello",
-  "description": "The sample plugin of evo-plugin-template: a greeting a project's admin sets, a page where members leave a wave, kept as records of the hub (collection waves, with a level and an audience the admin sets), a route that reads and records the waves, and an MCP tool that greets someone by name.",
+  "id": "lark",
+  "version": "0.1.0",
+  "publisher": "canhwindy",
+  "name": "Lark Suite",
+  "description": "Connects a project to Lark Suite tasks, as boring-cli does: the project's agents list tasklists, sections and tasks, read a task with its comments, comment, create and move tasks through MCP tools, and members do the same from the CLI. Signs in as a Lark app or as a boring-cli user.",
   "tier": "isolated",
-  "engines": {"evo-agents": ">=0.49"},
+  "engines": {
+    "evo-agents": ">=0.47"
+  },
   "plugin_api": 1,
-  "permissions": ["records:use"],
+  "permissions": [],
   "config": {
     "type": "object",
     "properties": {
-      "greeting": {
+      "domain": {
         "type": "string",
-        "title": "Greeting",
-        "description": "The word the page and the tool greet with.",
-        "default": "Hello",
-        "maxLength": 40
+        "title": "Lark or Feishu",
+        "description": "lark calls open.larksuite.com, feishu calls open.feishu.cn.",
+        "enum": [
+          "lark",
+          "feishu"
+        ],
+        "default": "lark"
       },
-      "wave_level": {
+      "app_id": {
         "type": "string",
-        "title": "Level of a wave",
-        "description": "The level of the project's ladder each wave is kept at (the collection waves). Empty: the level of the project's default label.",
-        "default": "",
-        "maxLength": 40
+        "title": "App ID",
+        "description": "The App ID of a custom app made in the Lark Developer Console, with the Task v2 scopes. With app_secret, the plugin acts as that app.",
+        "maxLength": 100
       },
-      "wave_audience": {
+      "app_secret": {
         "type": "string",
-        "title": "Audience of a wave",
-        "description": "everyone: whom the level reaches see the wave; writer: only the person who left it.",
-        "enum": ["everyone", "writer"],
-        "default": "everyone"
+        "title": "App secret",
+        "description": "The App Secret of that app.",
+        "maxLength": 200,
+        "x-secret": true
+      },
+      "boring_url": {
+        "type": "string",
+        "title": "Boring server",
+        "description": "The Boring Agents API that boring-cli logs in to; used when no app is set. Only https, on a public host.",
+        "default": "https://boring.omelet.tech/api",
+        "maxLength": 300,
+        "pattern": "^https://[^\\s/?#]+(/[^\\s?#]*)?$"
+      },
+      "boring_token": {
+        "type": "string",
+        "title": "Boring token",
+        "description": "The jwt_token of ~/.boring-agents/config.yaml after `boring setup`: the plugin then acts as that Lark user.",
+        "maxLength": 4000,
+        "x-secret": true
+      },
+      "tasklist_guid": {
+        "type": "string",
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9-]+$",
+        "title": "Tasklist",
+        "description": "The tasklist the tools use when a call names none (`boring sections` lists them)."
+      },
+      "section_guid": {
+        "type": "string",
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9-]+$",
+        "title": "In-progress section",
+        "description": "The section the task list reads when a call names none."
+      },
+      "solved_section_guid": {
+        "type": "string",
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9-]+$",
+        "title": "Solved section",
+        "description": "The section a task moves to when a move names none."
+      },
+      "write_role": {
+        "type": "string",
+        "title": "Who may write",
+        "description": "The lowest project role whose members may comment, create and move tasks from the CLI; agents write through the MCP tools.",
+        "enum": [
+          "reader",
+          "writer",
+          "admin"
+        ],
+        "default": "writer"
       }
     }
   },
-  "backend": {"runtime": "python", "entry": "backend/main.py"},
+  "backend": {
+    "runtime": "python",
+    "entry": "backend/main.py"
+  },
   "contributes": {
     "routes": [
       {
-        "name": "waves",
-        "title": "Waves",
-        "description": "GET answers the project's greeting and its latest waves; POST records a wave, {\"name\": \"...\"}.",
-        "methods": ["GET", "POST"]
+        "name": "status",
+        "title": "Lark status",
+        "description": "GET: how the project reaches Lark and whether its token works.",
+        "methods": [
+          "GET"
+        ]
+      },
+      {
+        "name": "tasklists",
+        "title": "Tasklists",
+        "description": "GET: the tasklists; query limit.",
+        "methods": [
+          "GET"
+        ]
+      },
+      {
+        "name": "sections",
+        "title": "Sections",
+        "description": "GET: the sections of a tasklist; query tasklist_guid.",
+        "methods": [
+          "GET"
+        ]
+      },
+      {
+        "name": "tasks",
+        "title": "Tasks",
+        "description": "GET: the tasks of a section; query section_guid, completed (true or false), limit.",
+        "methods": [
+          "GET"
+        ]
+      },
+      {
+        "name": "task",
+        "title": "Task",
+        "description": "GET: one task with its comments; query task_guid.",
+        "methods": [
+          "GET"
+        ]
+      },
+      {
+        "name": "comment",
+        "title": "Comment",
+        "description": "POST {\"task_guid\", \"text\"}: comments on a task.",
+        "methods": [
+          "POST"
+        ]
+      },
+      {
+        "name": "move",
+        "title": "Move",
+        "description": "POST {\"task_guid\", \"section_guid\", \"tasklist_guid\", \"comment\"}: moves a task to a section.",
+        "methods": [
+          "POST"
+        ]
+      },
+      {
+        "name": "create",
+        "title": "Create",
+        "description": "POST {\"summary\", \"description\", \"tasklist_guid\", \"section_guid\", \"due\"}: creates a task.",
+        "methods": [
+          "POST"
+        ]
       }
     ],
     "mcp_tools": [
       {
-        "name": "greet",
-        "title": "Greet someone",
-        "description": "Greets someone by name with the greeting the project set, and says how many waves the project's page holds.",
+        "name": "status",
+        "title": "Lark connection status",
+        "description": "Says how the project reaches Lark (an app or a boring-cli login), whether the token works, and the default tasklist and sections.",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "tasklists",
+        "title": "List Lark tasklists",
+        "description": "Lists the Lark tasklists the project's Lark identity can see, with their GUIDs.",
         "input_schema": {
           "type": "object",
           "properties": {
-            "name": {"type": "string", "minLength": 1, "maxLength": 80, "description": "Who to greet."}
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
           },
-          "required": ["name"],
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "sections",
+        "title": "List the sections of a tasklist",
+        "description": "Lists the sections (columns) of a Lark tasklist with their GUIDs; the project's default tasklist when none is named.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "tasklist_guid": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "description": "A tasklist GUID from lark__tasklists."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "tasks",
+        "title": "List the tasks of a section",
+        "description": "Lists the tasks of a Lark section: GUID, summary, whether done, due date. The project's in-progress section when none is named.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "section_guid": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "description": "A section GUID from lark__sections."
+            },
+            "completed": {
+              "type": "boolean",
+              "description": "Only done tasks (true) or only open ones (false); all when left out."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "task",
+        "title": "Read a Lark task",
+        "description": "Reads one Lark task as Markdown: summary, description, status, due date, members, its tasklists and sections, attachments and every comment.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "task_guid": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "description": "The task's GUID."
+            }
+          },
+          "required": [
+            "task_guid"
+          ],
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "comment",
+        "title": "Comment on a Lark task",
+        "description": "Posts a comment on a Lark task.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "task_guid": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "description": "The task's GUID."
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 10000
+            }
+          },
+          "required": [
+            "task_guid",
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "move",
+        "title": "Move a Lark task to a section",
+        "description": "Moves a Lark task to a section of a tasklist, as `boring solve` does; the project's solved section and default tasklist when none is named. Optionally comments first.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "task_guid": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "description": "The task's GUID."
+            },
+            "section_guid": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "description": "The section to move it to."
+            },
+            "tasklist_guid": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "description": "The tasklist of that section."
+            },
+            "comment": {
+              "type": "string",
+              "maxLength": 10000,
+              "description": "A comment posted before the move."
+            }
+          },
+          "required": [
+            "task_guid"
+          ],
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "create",
+        "title": "Create a Lark task",
+        "description": "Creates a Lark task in a section of a tasklist; the project's default tasklist and in-progress section when none is named.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 3000
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 30000
+            },
+            "tasklist_guid": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "description": "The tasklist."
+            },
+            "section_guid": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "description": "The section."
+            },
+            "due": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "Due date, YYYY-MM-DD."
+            }
+          },
+          "required": [
+            "summary"
+          ],
           "additionalProperties": false
         }
       }
     ],
-    "pages": [
+    "cli": [
       {
-        "name": "hello",
-        "title": "Hello",
-        "description": "The project's greeting and the waves its members left.",
-        "icon": "message-square",
-        "entry": "pages/hello/index.html"
+        "name": "status",
+        "help": "how the project reaches Lark and whether its token works",
+        "http": {
+          "method": "GET",
+          "path": "status"
+        },
+        "project": true,
+        "output": {
+          "render": "text"
+        }
+      },
+      {
+        "name": "tasklists",
+        "help": "the Lark tasklists, with their GUIDs",
+        "http": {
+          "method": "GET",
+          "path": "tasklists"
+        },
+        "project": true,
+        "args": [
+          {
+            "name": "limit",
+            "type": "integer",
+            "in": "query",
+            "help": "at most this many",
+            "default": 50
+          }
+        ],
+        "output": {
+          "render": "text"
+        }
+      },
+      {
+        "name": "sections",
+        "help": "the sections of a Lark tasklist",
+        "http": {
+          "method": "GET",
+          "path": "sections"
+        },
+        "project": true,
+        "args": [
+          {
+            "name": "tasklist_guid",
+            "type": "string",
+            "in": "query",
+            "help": "the tasklist; the project's default when left out",
+            "positional": true,
+            "metavar": "TASKLIST"
+          }
+        ],
+        "output": {
+          "render": "text"
+        }
+      },
+      {
+        "name": "tasks",
+        "help": "the tasks of a Lark section",
+        "http": {
+          "method": "GET",
+          "path": "tasks"
+        },
+        "project": true,
+        "args": [
+          {
+            "name": "section_guid",
+            "type": "string",
+            "in": "query",
+            "help": "the section; the project's in-progress section when left out",
+            "positional": true,
+            "metavar": "SECTION"
+          },
+          {
+            "name": "completed",
+            "type": "string",
+            "in": "query",
+            "help": "only done (true) or open (false) tasks",
+            "choices": [
+              "true",
+              "false"
+            ]
+          },
+          {
+            "name": "limit",
+            "type": "integer",
+            "in": "query",
+            "help": "at most this many",
+            "default": 50
+          }
+        ],
+        "output": {
+          "render": "text"
+        }
+      },
+      {
+        "name": "task",
+        "help": "one Lark task with its comments",
+        "http": {
+          "method": "GET",
+          "path": "task"
+        },
+        "project": true,
+        "args": [
+          {
+            "name": "task_guid",
+            "type": "string",
+            "in": "query",
+            "help": "the task",
+            "positional": true,
+            "required": true,
+            "metavar": "TASK"
+          }
+        ],
+        "output": {
+          "render": "text"
+        }
+      },
+      {
+        "name": "comment",
+        "help": "comment on a Lark task",
+        "http": {
+          "method": "POST",
+          "path": "comment"
+        },
+        "project": true,
+        "args": [
+          {
+            "name": "task_guid",
+            "type": "string",
+            "in": "body",
+            "help": "the task",
+            "positional": true,
+            "required": true,
+            "metavar": "TASK"
+          },
+          {
+            "name": "text",
+            "type": "string",
+            "in": "body",
+            "help": "the comment",
+            "positional": true,
+            "required": true
+          }
+        ],
+        "output": {
+          "render": "text"
+        }
+      },
+      {
+        "name": "move",
+        "help": "move a Lark task to a section (the solved section by default)",
+        "http": {
+          "method": "POST",
+          "path": "move"
+        },
+        "project": true,
+        "args": [
+          {
+            "name": "task_guid",
+            "type": "string",
+            "in": "body",
+            "help": "the task",
+            "positional": true,
+            "required": true,
+            "metavar": "TASK"
+          },
+          {
+            "name": "section_guid",
+            "type": "string",
+            "in": "body",
+            "help": "the section"
+          },
+          {
+            "name": "tasklist_guid",
+            "type": "string",
+            "in": "body",
+            "help": "the tasklist of that section"
+          },
+          {
+            "name": "comment",
+            "type": "string",
+            "in": "body",
+            "help": "a comment posted before the move"
+          }
+        ],
+        "output": {
+          "render": "text"
+        }
+      },
+      {
+        "name": "create",
+        "help": "create a Lark task",
+        "http": {
+          "method": "POST",
+          "path": "create"
+        },
+        "project": true,
+        "args": [
+          {
+            "name": "summary",
+            "type": "string",
+            "in": "body",
+            "help": "the title",
+            "positional": true,
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "in": "body",
+            "help": "the description"
+          },
+          {
+            "name": "tasklist_guid",
+            "type": "string",
+            "in": "body",
+            "help": "the tasklist"
+          },
+          {
+            "name": "section_guid",
+            "type": "string",
+            "in": "body",
+            "help": "the section"
+          },
+          {
+            "name": "due",
+            "type": "string",
+            "in": "body",
+            "help": "due date, YYYY-MM-DD"
+          }
+        ],
+        "output": {
+          "render": "text"
+        }
       }
     ]
   }

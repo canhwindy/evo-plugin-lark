@@ -1,18 +1,24 @@
 {
-  "id": "lumen-hello",
-  "name": "Lumen hello",
-  "description": "The sample plugin of evo-plugin-template: a page where members leave a wave, a route and an MCP tool that greets by name.",
-  "industries": ["software-outsourcing"],
-  "categories": ["messaging"],
-  "repo": "maycuatroi1/evo-plugin-template",
+  "id": "lark",
+  "name": "Lark Suite",
+  "description": "Lark Suite tasks for a project: agents list tasklists, sections and tasks, read a task with its comments, comment, create and move tasks through MCP tools; members do the same from the CLI. Signs in as a Lark app or a boring-cli user.",
+  "industries": [
+    "software-outsourcing"
+  ],
+  "categories": [
+    "productivity"
+  ],
+  "repo": "canhwindy/evo-plugin-lark",
   "publisher": {
-    "id": "lumen",
-    "name": "Lumen Labs",
-    "signer": "sigstore:maycuatroi1/evo-plugin-template/.github/workflows/ci.yml"
+    "id": "canhwindy",
+    "name": "canhwindy",
+    "signer": "sigstore:canhwindy/evo-plugin-lark/.github/workflows/ci.yml"
   },
   "tier": "isolated",
-  "price": {"kind": "free"},
-  "icon": "message-square",
-  "homepage": "https://github.com/maycuatroi1/evo-plugin-template",
+  "price": {
+    "kind": "free"
+  },
+  "icon": "workflow",
+  "homepage": "https://github.com/canhwindy/evo-plugin-lark",
   "license": "Apache-2.0"
 }

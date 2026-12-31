@@ -1,132 +1,54 @@
-# evo-plugin-template
+# evo-plugin-lark
 
-A GitHub template for an [evo-agents](https://github.com/maycuatroi1/evo-agents) plugin that a hub installs from a
-signed GitHub Release and that a market lists. It holds a sample plugin that runs as it is, `lumen-hello` of the
-fictional publisher `lumen`, and the CI that tests, signs and releases it.
+An [evo-agents](https://github.com/maycuatroi1/evo-agents) plugin that connects a project to Lark Suite tasks, the
+way [boring-cli](https://github.com/maycuatroi1/boring-cli) does. The project's agents get MCP tools and its members
+get `evo-agents hub lark ...` commands for the same work:
 
-`lumen-hello` is an isolated plugin, run by the hub in a process of its own:
+| Tool / command | What it does |
+| --- | --- |
+| `lark__status`, `hub lark status` | how the project reaches Lark and whether the token works |
+| `lark__tasklists`, `hub lark tasklists` | the tasklists, with their GUIDs |
+| `lark__sections`, `hub lark sections [TASKLIST]` | the sections of a tasklist |
+| `lark__tasks`, `hub lark tasks [SECTION] [--completed true/false]` | the tasks of a section |
+| `lark__task`, `hub lark task TASK` | one task as Markdown, with its comments and attachments |
+| `lark__comment`, `hub lark comment TASK TEXT` | comment on a task |
+| `lark__move`, `hub lark move TASK [--section-guid ...] [--comment ...]` | move a task to a section, the solved one by default (`boring solve`) |
+| `lark__create`, `hub lark create SUMMARY [--description ...] [--due YYYY-MM-DD]` | create a task |
 
-- `evo-plugin.json`: the manifest (plugin-v1): id, version, publisher, `tier: isolated`, `plugin_api: 1`, the
-  permission `records:use`, config fields (`greeting`, and `wave_level` and `wave_audience` for the records), and what
-  it contributes;
-- `backend/main.py`: a backend in Python's standard library that speaks plugin/1 on stdin and stdout;
-- a collection of records, `waves`, in the hub's records store: each wave a member leaves is a record in the hub's
-  Postgres (so in its backup, and still there after the backend restarts or the plugin moves to another host), at the
-  level and for the audience the project's admin sets with `wave_level` and `wave_audience`. The hub shows each member
-  only the waves their access reaches;
-- a route, `GET|POST /v1/x/lumen-hello/<project>/waves`: the project's greeting and the waves the caller sees; the
-  backend reads and writes the records for the caller, with its plugin token and the call's delegation
-  (`caller.token`, sent as `X-Evo-On-Behalf-Of`);
-- an MCP tool, `lumen-hello__greet`: greets someone by name;
-- a page, `pages/hello/index.html`, on the hub's UI kit (`/v1/plugin-ui/kit/1/evo-ui.css` and `evo-ui.js`), its words
-  in English and Vietnamese under `pages/hello/i18n/`; it lists and adds waves through the bridge
-  (`evo.call("records.list")`, `evo.call("records.put")`);
-- `tests/test_plugin.py`: tests of the backend over plugin/1, against a stand-in for the hub's records API, and of the
-  files the hub reads;
-- `market-entry.json`: the plugin's entry for a market's `market.json` (plugin-market-v1).
+## Set it up for a project
 
-The protocol, the page bridge and the UI kit are described in
-[docs/plugins.md](https://github.com/maycuatroi1/evo-agents/blob/main/docs/plugins.md) of evo-agents; the market and
-selling in [docs/market.md](https://github.com/maycuatroi1/evo-agents/blob/main/docs/market.md).
+The plugin signs in one of two ways; an app wins when both are set.
 
-## Make your own plugin
-
-1. Create a repository from the template and clone it:
-
-   ```sh
-   gh repo create OWNER/NAME --template maycuatroi1/evo-plugin-template --public --clone
-   ```
-
-2. Rename the id, the publisher and the signer as [docs/rename.md](docs/rename.md) says, then write the plugin.
-3. Check it on your machine, with evo-ak installed (`pip install evo-ak`):
-
-   ```sh
-   python -m unittest discover -s tests -v   # the plugin's own tests
-   evo-agents plugin test .                  # the conformance checks a hub relies on
-   evo-agents plugin pack . --output /tmp/bundle.tar.gz
-   ```
-
-   `plugin pack .` packs every file of the directory but `.git`, `__pycache__` and `*.pyc`, so pack to a path
-   outside the checkout and keep build outputs and virtual environments out of it.
-4. Push `main`. The CI tests and packs on every push and pull request, and signs the bundle on `main`.
-5. Release a version: raise `version` in `evo-plugin.json`, then tag it with that version and push the tag.
-
-   ```sh
-   git tag v0.2.0 && git push origin v0.2.0
-   ```
-
-   The CI fails when the tag is not `v` plus the manifest's version. For a free plugin it makes the GitHub Release
-   with `ID-0.2.0.tar.gz` and its Sigstore signature `ID-0.2.0.tar.gz.sigstore.json`.
-
-## Records
-
-A plugin that keeps a company's papers (leave requests, expense vouchers, draft entries) keeps them as records of the
-hub, not in `data/<name>/` of its backend. The sample does it with `waves`; the section Records of
-[docs/plugins.md](https://github.com/maycuatroi1/evo-agents/blob/main/docs/plugins.md) has the whole contract:
-`records:use` in `permissions` (a project's admin grants it, and sets `records_level` for jobs and events, which have
-no caller), a `level` and an `audience` for each kind of record, `revision` on updates, and 404, 409 and 403 as the
-answers. To turn the sample collection into the records of your trade, see [docs/rename.md](docs/rename.md).
-
-## The CI
-
-`.github/workflows/ci.yml` installs evo-ak from the nightly tag of evo-agents and runs four jobs:
-
-| Job | When | What |
-| --- | --- | --- |
-| `test` | every push and pull request | unit tests, `evo-agents plugin test .`, the market entry against plugin-market-v1, `plugin pack` |
-| `sign` | `main` and tags `v*` | packs again, checks the bytes are the tested ones, signs keyless with Sigstore, checks the signature as a hub does |
-| `release` | tags `v*`, free plugins | the GitHub Release of the tag with the bundle and its signature |
-| `publish-seller` | tags `v*`, when the variable `EVO_SELLER_PUBLISH` is `true` | uploads the signed bundle to the seller's hub instead of a public release |
-
-The signature names this workflow, `sigstore:OWNER/REPO/.github/workflows/ci.yml`, as the signer. Signing needs no
-secret: the run's GitHub OIDC token is the only credential. Keyless signing writes the certificate to Sigstore's public
-transparency log, so the repository's name, the workflow, the ref and the commit become public, even for a private
-repository.
-
-## Install it on a hub
-
-A hub admin installs a release straight from GitHub. The first install of a publisher asks the admin to trust its
-signer; `--trust` confirms it:
+**As a Lark app.** Make a custom app in the Lark Developer Console, give it the Task v2 scopes (read and write tasks,
+tasklists, sections and comments, read attachments), publish it, and add the app to each tasklist it should see.
 
 ```sh
-evo-agents hub plugin install --github OWNER/NAME@v0.2.0 --trust
+evo-agents hub plugin config lark --project P app_id=cli_xxx app_secret=...
 ```
 
-The hub downloads the release's bundle and signature, checks that `sigstore:OWNER/NAME/.github/workflows/ci.yml`
-signed them for the manifest's publisher, records the publisher as trusted, and installs the version. A project's
-admin then enables it for the project (`evo-agents hub plugin enable ID --project PROJECT`), and its page shows in the
-project's menu.
-
-## List it on a market
-
-**Free plugin.** Open a pull request on the market's index, by default
-[maycuatroi1/evo-agents-market](https://github.com/maycuatroi1/evo-agents-market), that adds your `market-entry.json`
-to the `plugins` of its `market.json`, as that repository's `CONTRIBUTING.md` says. Check it first:
+**As a boring-cli user.** Run `boring setup`, then hand the plugin the `jwt_token` of
+`~/.boring-agents/config.yaml`. The plugin asks the Boring server (`boring_url`, by default
+`https://boring.omelet.tech/api`) for that user's Lark token, as boring-cli does, and sees what the user sees.
 
 ```sh
-evo-agents plugin market-check market.json --releases
+evo-agents hub plugin config lark --project P boring_token=eyJ...
 ```
 
-`--releases` downloads your latest release and checks that its bundle and signature match the entry.
+Then the defaults, the GUIDs `boring sections` or `hub lark sections` print:
 
-**Paid plugin.** The plugin is sold per hub per month through a seller's hub, such as
-[agents.omelet.tech](https://agents.omelet.tech), which keeps the bundle and serves it only to a hub that holds a
-licence; it makes no public release.
+```sh
+evo-agents hub plugin config lark --project P tasklist_guid=... section_guid=... solved_section_guid=...
+```
 
-1. On the seller's hub, signed in with GitHub, add the listing:
+`domain=feishu` points the plugin at open.feishu.cn instead of open.larksuite.com. `write_role` (default `writer`)
+is the lowest project role that may comment, create and move tasks from the CLI.
 
-   ```sh
-   evo-agents hub market listing add ID --publisher PUBLISHER \
-     --signer sigstore:OWNER/NAME/.github/workflows/ci.yml --usd 49
-   ```
+## Develop
 
-2. In the repository's settings, create the environment `seller` with the secrets `EVO_SELLER_URL` (the seller's
-   hub), `EVO_SELLER_LOGIN` and `EVO_SELLER_TOKEN` (a machine token of the account that owns the listing), and set
-   the repository variable `EVO_SELLER_PUBLISH` to `true`. Every tag `v*` then uploads its signed bundle to the seller
-   instead of a GitHub Release.
-3. Set `price` in `market-entry.json` to `{"kind": "subscription", "usd_per_hub_month": 49, "seller": "omelet"}` and
-   open the pull request on the market's index.
+```sh
+python -m unittest discover -s tests -v
+evo-agents plugin test .
+```
 
-## License
-
-Apache-2.0, see [LICENSE](LICENSE).
+Release: raise `version` in `evo-plugin.json`, then tag `vX.Y.Z` and push the tag. The CI signs the bundle with
+Sigstore and makes the GitHub Release a hub installs with `evo-agents hub plugin install --github canhwindy/evo-plugin-lark`.

@@ -1,6 +1,6 @@
 {
   "id": "lark",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "canhwindy",
   "name": "Lark Suite",
   "description": "Connects a project to Lark Suite tasks, as boring-cli does: the project's agents list tasklists, sections and tasks, read a task with its comments, comment, create and move tasks through MCP tools, and members do the same from the CLI. Signs in as a Lark app or as a boring-cli user.",

@@ -23,7 +23,8 @@ The plugin signs in one of two ways; an app wins when both are set.
 tasklists, sections and comments, read attachments), publish it, and add the app to each tasklist it should see.
 
 ```sh
-evo-agents hub plugin config lark --project P app_id=cli_xxx app_secret=...
+evo-agents hub plugin config lark --project P --set app_id=cli_xxx
+evo-agents hub plugin config lark --project P --secret app_secret   # reads it from stdin
 ```
 
 **As a boring-cli user.** Run `boring setup`, then hand the plugin the `jwt_token` of
@@ -31,13 +32,13 @@ evo-agents hub plugin config lark --project P app_id=cli_xxx app_secret=...
 `https://boring.omelet.tech/api`) for that user's Lark token, as boring-cli does, and sees what the user sees.
 
 ```sh
-evo-agents hub plugin config lark --project P boring_token=eyJ...
+evo-agents hub plugin config lark --project P --secret boring_token   # reads it from stdin
 ```
 
 Then the defaults, the GUIDs `boring sections` or `hub lark sections` print:
 
 ```sh
-evo-agents hub plugin config lark --project P tasklist_guid=... section_guid=... solved_section_guid=...
+evo-agents hub plugin config lark --project P --set tasklist_guid=... --set section_guid=... --set solved_section_guid=...
 ```
 
 `domain=feishu` points the plugin at open.feishu.cn instead of open.larksuite.com. `write_role` (default `writer`)
